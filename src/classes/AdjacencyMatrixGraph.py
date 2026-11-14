@@ -4,7 +4,8 @@ import numpy as np
 import networkx as nx
 from pathlib import Path
 
-BASE_DIR = Path(__file__).resolve().parent
+BASE_DIR = Path(__file__).resolve().parent.parent
+GEPHI_DIR = BASE_DIR / "gephis"
 
 class AdjacencyMatrixGraph(AbstractGraph):
     def __init__(self, n_vertex: int):
@@ -174,4 +175,4 @@ graph.showAdjacencyMatrix()
 print("Conexo: ", graph.isConnected())
 print("Completude: ", graph.isCompleteGraph())
 
-graph.exportToGEPHI("matrix_graph.gexf")
+graph.exportToGEPHI(GEPHI_DIR / "matrix_graph.gexf")
