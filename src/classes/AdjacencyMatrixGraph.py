@@ -1,5 +1,11 @@
 from AbstractGraph import AbstractGraph
 
+import numpy as np
+import networkx as nx
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent
+
 class AdjacencyMatrixGraph(AbstractGraph):
     def __init__(self, n_vertex: int):
         super().__init__(n_vertex)
@@ -144,17 +150,28 @@ class AdjacencyMatrixGraph(AbstractGraph):
 
         return True
 
-graph = AdjacencyMatrixGraph(3)
+    def exportToGEPHI(self, path):
+        numpy_matrix = np.array(self._matrix)
+
+        G = nx.from_numpy_array(numpy_matrix, create_using=nx.DiGraph)
+
+        nx.write_gexf(G, path)
+
+graph = AdjacencyMatrixGraph(5)
 graph.showAdjacencyMatrix()
 
 graph.addEdge(0, 1)
-graph.addEdge(0, 2)
+graph.addEdge(0, 3)
 graph.addEdge(1, 0)
-graph.addEdge(1, 2)
-graph.addEdge(2, 0)
+graph.addEdge(1, 4)
+graph.addEdge(2, 3)
 graph.addEdge(2, 1)
+graph.addEdge(3, 2)
+graph.addEdge(4, 1)
 
 graph.showAdjacencyMatrix()
 
 print("Conexo: ", graph.isConnected())
 print("Completude: ", graph.isCompleteGraph())
+
+graph.exportToGEPHI("matrix_graph.gexf")
