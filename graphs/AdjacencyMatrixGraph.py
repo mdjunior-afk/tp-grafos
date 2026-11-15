@@ -1,4 +1,4 @@
-from src.classes.AbstractGraph import AbstractGraph
+from src.graphs.AbstractGraph import AbstractGraph
 
 import numpy as np
 import networkx as nx

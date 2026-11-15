@@ -1,17 +1,22 @@
 from abc import ABC, abstractmethod
 
-class AbstractGraph:
-    def __init__(self, n_vertex):
-        self.n_vertex = n_vertex
+from pathlib import Path
 
-        self._edge_count = 0
+SRC_DIR = Path(__file__).resolve().parent.parent
+GEPHI_DIR = SRC_DIR / "gephis"
+
+class AbstractGraph(ABC):
+    def __init__(self, n_vertex):
+        self._nvertex = n_vertex
+
+        self._edgecount = 0
 
     def getVertexCount(self) -> int:
-        return self.n_vertex
+        return self._nvertex
 
     @abstractmethod
     def getEdgeCount(self) -> int:
-        pass
+        return self._edgecount
 
     @abstractmethod
     def hasEdge(self, u: int, v: int) -> bool:
