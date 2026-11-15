@@ -7,132 +7,153 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent.parent
 GEPHI_DIR = BASE_DIR / "gephis"
 
-class Node:
-    def __init__(self, index):
-        self.index: int = index
-
-        self.weight: float = 0.0
-
-        self.edge_weights: list[float] = []
-        
-        self.sucessors: list[Node] = []
-        self.predecessors: list[Node] = []
-
-class AdjacencyListGraph(AbstractGraph):
+class AdjacencyMatrixGraph(AbstractGraph):
     def __init__(self, n_vertex: int):
         super().__init__(n_vertex)
 
-        self._list: list[Node] = []
+        self._vertexweight = []
+        self._matrix = []
         
         self._initGraph()
 
     def _initGraph(self):
+        # cria a matrix de adjacência
         for i in range(self.n_vertex):
-            self._list.append(Node(i))
+            self._matrix.append([0] * self.n_vertex)
 
-    def _getIndexList(self, v: int):
-        return [i.index for i in self._list[v].sucessors]
+        # cria o vetor de pesos
+        self._vertexweight = [0.0] * self.n_vertex
 
-    def showAdjacencyList(self):
+    def showAdjacencyMatrix(self):
+        # header
+        header = [i for i in range(self.n_vertex)]
+
+        print(" ", header)
         for i in range(self.n_vertex):
-            current_node = self._list[i]
-            print(f"{current_node.index} -> ", self._getIndexList(current_node.index))
+            print(i, self._matrix[i])
+
+        print()
 
     def getEdgeCount(self):
-        return self._edge_count
+        edge_count = 0
+
+        for i in range(self.n_vertex):
+            for j in range(self.n_vertex):
+                if i == j: # diagonal
+                    continue
+
+                if self._matrix[i][j] != 0:
+                    edge_count += 1
+
+        return edge_count
 
     def hasEdge(self, u, v):
-        return True if v in self._getIndexList(u) else False
+        return True if self._matrix[u][v] != 0 else False
 
     def addEdge(self, u, v):
-        self._list[u].sucessors.append(self._list[v])
-        self._list[v].predecessors.append(self._list[u])
+        if u == v: # não é admitido loops
+            return
 
-        # add edge weight
-        self._list[u].edge_weights.append(1)
-
-        # update edge count
-        self._edge_count += 1
+        if self._matrix[u][v] == 0:
+            self._matrix[u][v] = 1
 
     def removeEdge(self, u, v):
-        node = self._list[u]
-        for index, i in enumerate(self._getIndexList(u)):
-            if i == v:
-                node.sucessors.pop(index)
-                node.edge_weights.pop(index)
+        if u == v: # não é admitido loops
+            return
 
-        self._edge_count -= 1
+        if self._matrix[u][v] != 0: # se não existir uma aresta entre u e v
+            self._matrix[u][v] = 0
+            self._matrix[v][u] = 0
 
     def isSucessor(self, u, v): # corrigir isso
-        return True if v in self._getIndexList(u) else False
+        return True if self._matrix[u][v] != 0 else False
 
     def isPredecessor(self, u, v):
-        return True if v in self._getIndexList(u) else False
+        return True if self._matrix[u][v] != 0 else False
 
     def getVertexInDegree(self, u):
-        return len(self._list[u].predecessors)
+        indegree_count = 0
+
+        for i in range(self.n_vertex):
+            for j in range(self.n_vertex):
+                if j != u:
+                    continue
+
+                if self._matrix[i][j] != 0:
+                    indegree_count += 1
+
+        return indegree_count
 
     def getVertexOutDegree(self, u):
-        return len(self._list[u].sucessors)
+        outdegree_count = 0
+
+        for i in range(self.n_vertex):
+            for j in range(self.n_vertex):
+                if i != u:
+                    continue
+
+                if self._matrix[i][j] != 0:
+                    outdegree_count += 1
+
+        return outdegree_count
 
     def getVertexWeight(self, v):
-        return self._list[v].weight
+        return self._vertexweight[v]
 
     def setVertexWeight(self, v, w):
-        node = self._list[v]
-
-        if node.weight != w:
-            self._list[v].weight = w
+        if self._vertexweight[v] != w:
+            self._vertexweight[v] = w
 
     def getEdgeWeight(self, u, v):
-        node = self._list[u]
-
-        for index, i in enumerate(self._getIndexList(u)):
-            if i == v:
-                return node.edge_weights[index]
+        if self._matrix[u][v] != 0:
+            return self._matrix[u][v]
 
     def setEdgeWeight(self, u, v, w):
-        if u < len(self._list):
-            node = self._list[u]
-
-            for index, i in enumerate(self._getIndexList(u)):
-                if i == v:
-                    node.edge_weights[index] = w
+        if self._matrix[u][v] != 0 and self._matrix[u][v] != w:
+            self._matrix[u][v] = w
 
     def isConnected(self):
-        vertex_pairs = set()
+        nondirectional_matrix = []
 
-        for v in self._list:
-            if v.sucessors:
-                vertex_pairs.add(v)
+        for i in range(self.n_vertex):
+            nondirectional_matrix.append([0] * self.n_vertex)
 
-                for s in v.sucessors:
-                    vertex_pairs.add(s)
+            for j in range(self.n_vertex):
+                if i == j:
+                    continue
 
-        if vertex_pairs == set(self._list):
-            return True
+                nondirectional_matrix[i][j] = 1 if self._matrix[i][j] != 0 or self._matrix[j][i] != 0 else 0
 
-        return False
+                if nondirectional_matrix[i][j] == 0:
+                    return False
+
+        #for i in range(self.n_vertex):
+            #print(i, nondirectional_matrix[i])
+
+        return True
 
     def isEmptyGraph(self):
-        for v in self._list:
-            if len(v.sucessors) != 0:
-                return False
+        for i in range(self.n_vertex):
+            for j in range(self.n_vertex):
+                if self._matrix[i][j] != 0:
+                    return False
 
         return True
 
     def isCompleteGraph(self):
-        for v in self._list:
-            for i in range(0, len(self._list)):
-                if v != self._list[i]:
-                    if self._list[i] not in v.sucessors:
-                        return False
+        for i in range(self.n_vertex):
+            for j in range(self.n_vertex):
+                if i == j:
+                    continue
+
+                if self._matrix[i][j] == 0 or self._matrix[j][i] == 0:
+                    return False
 
         return True
 
     def exportToGEPHI(self, path):
-        edges = [(n.index, s.index) for n in self._list for s in n.sucessors]
+        numpy_matrix = np.array(self._matrix)
 
-        G = nx.from_edgelist(edgelist=edges, create_using=nx.DiGraph)
+        G = nx.from_numpy_array(numpy_matrix, create_using=nx.DiGraph)
 
         nx.write_gexf(G, path)
