@@ -27,20 +27,9 @@ class AdjacencyListGraph(AbstractGraph):
         return [i.index for i in self._vertices[u].sucessors]
 
     def _validation(self, u: int, v: int = None) -> None:
-        vertex_count = self.getVertexCount() - 1
-
-        if u == v:
-            raise IndexError("Vértice inválido: não é possível adicionar loops")
-
-        # verifica se os valores de u e v são válidos (< n)
-        if v is None:
-            if u <= vertex_count:
-                return
-        else:
-            if u <= vertex_count and v <= vertex_count:
-                return
-
-        raise IndexError("Vértice inválido: verifique os valores de u e v")
+        n = self.getVertexCount()
+        if not (0 <= u < n) or (v is not None and not (0 <= v < n)):
+            raise IndexError("Vértice inválido: verifique os valores de u e v")
 
     def showAdjacencyList(self):
         for i in range(self.getVertexCount()):
@@ -49,6 +38,9 @@ class AdjacencyListGraph(AbstractGraph):
 
     def addEdge(self, u, v):
         self._validation(u, v)
+
+        if u == v:
+            raise ValueError("Não é possível adicionar loops")
 
         if not self.hasEdge(u, v):
             # atualiza a lista de sucessores e predecessores
