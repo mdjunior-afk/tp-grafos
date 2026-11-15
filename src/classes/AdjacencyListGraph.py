@@ -1,4 +1,4 @@
-from AbstractGraph import AbstractGraph
+from src.classes.AbstractGraph import AbstractGraph
 
 import numpy as np
 import networkx as nx
@@ -12,6 +12,8 @@ class Node:
         self.index: int = index
 
         self.weight: float = 0.0
+
+        self.edge_weights: list[float] = []
         
         self.sucessors: list[Node] = []
         self.predecessors: list[Node] = []
@@ -29,7 +31,7 @@ class AdjacencyListGraph(AbstractGraph):
             self._list.append(Node(i))
 
     def _getIndexList(self, v: int):
-        return [i["s"].index for i in self._list[v].sucessors]
+        return [i.index for i in self._list[v].sucessors]
 
     def showAdjacencyList(self):
         for i in range(self.n_vertex):
@@ -37,25 +39,29 @@ class AdjacencyListGraph(AbstractGraph):
             print(f"{current_node.index} -> ", self._getIndexList(current_node.index))
 
     def getEdgeCount(self):
-        edge_count = 0
-
-        for i in range(self.n_vertex):
-            edge_count += len(self._list[i].sucessors)
-
-        return edge_count
+        return self._edge_count
 
     def hasEdge(self, u, v):
         return True if v in self._getIndexList(u) else False
 
     def addEdge(self, u, v):
-        self._list[u].sucessors.append({"s": self._list[v], "w": 0})
+        self._list[u].sucessors.append(self._list[v])
         self._list[v].predecessors.append(self._list[u])
+
+        # add edge weight
+        self._list[u].edge_weights.append(1)
+
+        # update edge count
+        self._edge_count += 1
 
     def removeEdge(self, u, v):
         node = self._list[u]
         for index, i in enumerate(self._getIndexList(u)):
             if i == v:
                 node.sucessors.pop(index)
+                node.edge_weights.pop(index)
+
+        self._edge_count -= 1
 
     def isSucessor(self, u, v): # corrigir isso
         return True if v in self._getIndexList(u) else False
@@ -81,43 +87,52 @@ class AdjacencyListGraph(AbstractGraph):
     def getEdgeWeight(self, u, v):
         node = self._list[u]
 
-        for c_node in node.sucessors:
-            if c_node["s"] == v:
-                return c_node["w"]
+        for index, i in enumerate(self._getIndexList(u)):
+            if i == v:
+                return node.edge_weights[index]
 
     def setEdgeWeight(self, u, v, w):
-        pass
+        if u < len(self._list):
+            node = self._list[u]
+
+            for index, i in enumerate(self._getIndexList(u)):
+                if i == v:
+                    node.edge_weights[index] = w
 
     def isConnected(self):
-        pass
+        vertex_pairs = set()
+
+        for v in self._list:
+            if v.sucessors:
+                vertex_pairs.add(v)
+
+                for s in v.sucessors:
+                    vertex_pairs.add(s)
+
+        if vertex_pairs == set(self._list):
+            return True
+
+        return False
 
     def isEmptyGraph(self):
-        pass
+        for v in self._list:
+            if len(v.sucessors) != 0:
+                return False
+
+        return True
 
     def isCompleteGraph(self):
-        pass
+        for v in self._list:
+            for i in range(0, len(self._list)):
+                if v != self._list[i]:
+                    if self._list[i] not in v.sucessors:
+                        return False
+
+        return True
 
     def exportToGEPHI(self, path):
-        pass
+        edges = [(n.index, s.index) for n in self._list for s in n.sucessors]
 
-graph = AdjacencyListGraph(5)
-graph.addEdge(0, 2)
-graph.addEdge(0, 4)
-graph.addEdge(4, 1)
-graph.showAdjacencyList()
+        G = nx.from_edgelist(edgelist=edges, create_using=nx.DiGraph)
 
-# has edge
-print(graph.hasEdge(0, 4))
-print(graph.hasEdge(1, 0))
-
-graph.removeEdge(4, 1)
-graph.showAdjacencyList()
-
-# sucessors and predecessors
-print(graph.getVertexInDegree(2))
-print(graph.getVertexOutDegree(0))
-
-# vertex weight
-print(graph.getVertexWeight(0))
-graph.setVertexWeight(0, 10.0)
-print(graph.getVertexWeight(0))
+        nx.write_gexf(G, path)

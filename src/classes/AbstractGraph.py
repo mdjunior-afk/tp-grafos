@@ -4,6 +4,8 @@ class AbstractGraph:
     def __init__(self, n_vertex):
         self.n_vertex = n_vertex
 
+        self._edge_count = 0
+
     def getVertexCount(self) -> int:
         return self.n_vertex
 
