@@ -14,11 +14,11 @@ class AdjacencyMatrixGraph(AbstractGraph):
         self._initGraph()
 
     def _initGraph(self):
-        vertex_count = self.getVertexCount()
+        n = self.getVertexCount()
 
-        self._edges = [[0] * vertex_count] * vertex_count
+        self._edges = [[0] * n for _ in range(n)]
 
-        self._vertexweight = [0] * vertex_count
+        self._vertexweight = [0] * n
 
     def _validation(self, u: int, v: int = None) -> None:
         n = self.getVertexCount()
@@ -26,12 +26,12 @@ class AdjacencyMatrixGraph(AbstractGraph):
             raise IndexError("Vértice inválido: verifique os valores de u e v")
 
     def showAdjacencyMatrix(self):
-        vertex_count = self.getVertexCount()
+        n = self.getVertexCount()
         # header
-        header = [i for i in range(vertex_count)]
+        header = [i for i in range(n)]
 
         print(" ", header)
-        for i in range(vertex_count):
+        for i in range(n):
             print(i, self._edges[i])
 
         print()
@@ -58,10 +58,14 @@ class AdjacencyMatrixGraph(AbstractGraph):
             self._edgecount += 1
 
     def removeEdge(self, u, v):
-        return super().removeEdge(u, v)
+        self._validation(u, v)
 
-    def isSucessor(self, u, v):
-        return super().isSucessor(u, v)
+        if self.hasEdge(u, v):
+            self._edges[u][v] = 0
+            self._edgecount -= 1
+
+    def isSuccessor(self, u, v):
+        return super().isSuccessor(u, v)
 
     def isPredecessor(self, u, v):
         return super().isPredecessor(u, v)
@@ -76,25 +80,73 @@ class AdjacencyMatrixGraph(AbstractGraph):
         return super().isIncident(u, v, x)
 
     def getVertexInDegree(self, u):
-        return super().getVertexInDegree(u)
+        indegree_count = 0
+
+        n = self.getVertexCount()
+        for i in range(n):
+            for j in range(n):
+                if j != u:
+                    continue
+
+                if self.hasEdge(i, j):
+                    indegree_count += 1
+
+        return indegree_count
 
     def getVertexOutDegree(self, u):
-        return super().getVertexOutDegree(u)
+        outdegree_count = 0
+
+        self.showAdjacencyMatrix()
+
+        n = self.getVertexCount()
+        for i in range(n):
+            for j in range(n):
+                if i != u:
+                    continue
+
+                if self.hasEdge(i, j):
+                    outdegree_count += 1
+
+        return outdegree_count
 
     def setVertexWeight(self, v, w):
-        return super().setVertexWeight(v, w)
+        self._validation(v)
+
+        self._vertexweight[v] = w
 
     def getVertexWeight(self, v):
-        return super().getVertexWeight(v)
+        self._validation(v)
+
+        return self._vertexweight[v]
 
     def setEdgeWeight(self, u, v, w):
-        return super().setEdgeWeight(u, v, w)
+        self._validation(u, v)
+
+        if self.hasEdge(u, v):
+            self._edges[u][v] = w
 
     def getEdgeWeight(self, u, v):
-        return super().getEdgeWeight(u, v)
+        self._validation(u, v)
 
-    def isConnected(self):
-        return super().isConnected()
+        if self.hasEdge(u, v):
+            return self._edges[u][v]
+
+    def isConnected(self): # modificar isos
+        n = self.getVertexCount()
+        if n == 0:
+            return True
+
+        visited = {0}
+        stack = [0]
+
+        while stack:
+            u = stack.pop()
+            for v in range(n):
+                if v not in visited and (self.hasEdge(u, v) or self.hasEdge(v, u)):
+                    visited.add(v)
+                    stack.append(v)
+
+        return len(visited) == n
 
     def isEmptyGraph(self):
         return super().isEmptyGraph()
@@ -103,7 +155,8 @@ class AdjacencyMatrixGraph(AbstractGraph):
         return super().isCompleteGraph()
 
     def exportToGEPHI(self, path):
-        return super().exportToGEPHI(path)
+        numpy_matrix = np.array(self._matrix)
 
-graph = AdjacencyMatrixGraph(4)
-graph.showAdjacencyMatrix()
+        G = nx.from_numpy_array(numpy_matrix, create_using=nx.DiGraph)
+
+        nx.write_gexf(G, path)

@@ -31,24 +31,24 @@ class AbstractGraph(ABC):
         pass
 
     @abstractmethod
-    def isSucessor(self, u: int, v: int) -> bool:
-        pass
+    def isSuccessor(self, u: int, v: int) -> bool:
+        return self.hasEdge(u, v)
 
     @abstractmethod
     def isPredecessor(self, u: int, v: int) -> bool:
-        pass
+        return self.hasEdge(u, v)
 
     @abstractmethod
     def isDivergent(self, u1: int, v1: int, u2: int, v2: int) -> bool:
-        pass
+        return self.hasEdge(u1, v1) and self.hasEdge(u2, v2) and (u1 == u2)
 
     @abstractmethod
     def isConvergent(self, u1: int, v1: int, u2: int, v2: int) -> bool:
-        pass
+        return self.hasEdge(u1, v1) and self.hasEdge(u2, v2) and (v1 == v2)
 
     @abstractmethod
     def isIncident(self, u: int, v: int, x: int) -> bool:
-        pass
+        return self.hasEdge(u, v) and (x == u or x == v)
 
     @abstractmethod
     def getVertexInDegree(self, u: int) -> int:
@@ -80,11 +80,13 @@ class AbstractGraph(ABC):
 
     @abstractmethod
     def isEmptyGraph(self) -> bool:
-        pass
+        return True if self.getEdgeCount() == 0 else False
 
     @abstractmethod
     def isCompleteGraph(self) -> bool:
-        pass
+        n = self.getVertexCount()
+
+        return self.getEdgeCount() == ((n * (n - 1)) / 2)
 
     @abstractmethod
     def exportToGEPHI(self, path: str) -> None:

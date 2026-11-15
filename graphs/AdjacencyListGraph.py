@@ -48,7 +48,7 @@ class AdjacencyListGraph(AbstractGraph):
             self._vertices[v].predecessors.append(self._vertices[u])
 
             # adiciona o peso da aresta (u,v)
-            self._vertices[u].edge_weights.append(0)
+            self._vertices[u].edge_weights.append(1)
 
             # atualiza a quantidade de arestas do grafo
             self._edgecount += 1
@@ -119,31 +119,26 @@ class AdjacencyListGraph(AbstractGraph):
 
         self._vertices[v].weight = w
 
-    def isSucessor(self, u, v):
-        return True if self._vertices[v] in self._vertices[u].sucessors else False
+    def isSuccessor(self, u, v):
+        return super().isSuccessor(u, v)
 
     def isPredecessor(self, u, v):
-        return True if self._vertices[u] in self._vertices[v].predecessors else False
+        return super().isPredecessor(u, v)
 
     def isDivergent(self, u1, v1, u2, v2):
-        if self.hasEdge(u1, v1) and self.hasEdge(u2, v2):
-            if u1 == u2:
-                return True
-
-        return False
+        return super().isDivergent(u1, v1, u2, v2)
 
     def isConvergent(self, u1, v1, u2, v2):
-        if self.hasEdge(u1, v1) and self.hasEdge(u2, v2):
-            if v1 == v2:
-                return True
-
-        return False
+        return super().isConvergent(u1, v1, u2, v2)
 
     def isIncident(self, u, v, x):
-        return self.hasEdge(u, v) and (x == u or x == v)
+        return super().isIncident(u, v, x)
 
     def isConnected(self):
         vertex_pairs = set()
+
+        if self.getVertexCount() == 1:
+            return True
 
         for v in self._vertices:
             if v.sucessors:
@@ -158,12 +153,10 @@ class AdjacencyListGraph(AbstractGraph):
         return False
 
     def isEmptyGraph(self):
-        return self.getEdgeCount() == 0
+        return super().isEmptyGraph()
 
     def isCompleteGraph(self):
-        vertex_count = self.getVertexCount()
-
-        return self.getEdgeCount() == ((vertex_count * (vertex_count - 1)) / 2)
+        return super().isCompleteGraph()
 
     def exportToGEPHI(self, path):
         edges = [(n.index, s.index) for n in self._list for s in n.sucessors]

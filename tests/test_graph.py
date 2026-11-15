@@ -50,19 +50,19 @@ def test_contagem_arestas(g):
     g.addEdge(0, 1)
     g.addEdge(0, 2)
     g.addEdge(0, 2)
-    assert g.getEdgeCount() == 3
+    assert (g.getEdgeCount() == 3) is True
     g.removeEdge(0, 2)
     assert g.hasEdge(0, 2) is False
-    assert g.getEdgeCount() == 2
+    assert (g.getEdgeCount() == 2) is True
 
 def test_peso_arestas(g):
     g.addEdge(0, 1)
     g.addEdge(0, 3)
     g.setEdgeWeight(0, 3, 40)
-    assert g.getEdgeWeight(0, 1) == 0
+    assert (g.getEdgeWeight(0, 1) == 1) is True
     g.setEdgeWeight(0, 1, 5)
-    assert g.getEdgeWeight(0, 3) == 40
-    assert g.getEdgeWeight(0, 1) == 5
+    assert (g.getEdgeWeight(0, 3) == 40) is True
+    assert (g.getEdgeWeight(0, 1) == 5) is True
 
 def test_alterar_peso_aresta_inexistente_nao_cria_aresta(g):
     g.addEdge(0, 2)
@@ -77,13 +77,13 @@ def test_conexo(g):
     assert g.isConnected() is True
 
 def test_conexo_em_um_vertice(g0):
-    assert g0.isConnected() is False
+    assert g0.isConnected() is True
 
 def test_e_sucessor(g):
     g.addEdge(0, 1)
     g.addEdge(0, 3)
-    assert g.isSucessor(0, 2) is False
-    assert g.isSucessor(0, 3) is True
+    assert g.isSuccessor(0, 2) is False
+    assert g.isSuccessor(0, 3) is True
 
 def test_e_predecessor(g):
     g.addEdge(0, 1)
@@ -91,11 +91,33 @@ def test_e_predecessor(g):
     assert g.isPredecessor(0, 3) is True
 
 def test_e_divergente_em_aresta_inexistente(g):
-    g.hasEdge(0, 1)
-    g.hasEdge(1, 0)
+    g.addEdge(0, 1)
+    g.addEdge(1, 0)
     assert g.isDivergent(0, 1, 2, 0) is False
 
 def test_e_convergente_em_aresta_inexistente(g):
-    g.hasEdge(0, 1)
-    g.hasEdge(1, 0)
+    g.addEdge(0, 1)
+    g.addEdge(1, 0)
     assert g.isDivergent(0, 1, 2, 0) is False
+
+def test_grau_de_entrada(g):
+    g.addEdge(0, 1)
+    g.addEdge(2, 1)
+    g.addEdge(3, 2)
+    g.addEdge(3, 1)
+    assert (g.getVertexInDegree(1) == 3) is True
+    assert (g.getVertexInDegree(2) == 0) is False
+
+def test_grau_de_saida(g):
+    g.addEdge(0, 1)
+    g.addEdge(2, 1)
+    g.addEdge(3, 2)
+    g.addEdge(3, 1)
+    assert (g.getVertexOutDegree(1) == 0) is True
+    assert (g.getVertexOutDegree(3) == 2) is True
+    assert (g.getVertexOutDegree(2) == 2) is False
+
+def test_peso_vertice(g):
+    assert g.getVertexWeight(0) == 0
+    g.setVertexWeight(0, 10)
+    assert g.getVertexWeight(0) == 10
