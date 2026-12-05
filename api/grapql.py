@@ -21,7 +21,7 @@ query($q: String!, $cursor: String) {
         number createdAt closedAt state
         author { __typename login }
         comments(first: 100) { totalCount nodes { createdAt author { __typename login } } }
-        timelineItems(itemTypes: [CLOSED_EVENT], first: 5) {
+        timelineItems(itemTypes: [CLOSED_EVENT], last: 1) {
           nodes { ... on ClosedEvent { createdAt actor { __typename login } } }
         }
       }

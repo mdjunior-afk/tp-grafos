@@ -5,13 +5,19 @@ import networkx as nx
 from pathlib import Path
 
 class AdjacencyMatrixGraph(AbstractGraph):
-    def __init__(self, n_vertex: int) -> None:
+    def __init__(self, n_vertex: int, labels: list[str] = None) -> None:
         super().__init__(n_vertex)
 
         self._vertexweight: list[float] = []
         self._edges = []
+        self._labels: list[str] = []
 
         self._initGraph()
+
+        if labels is not None:
+            if len(labels) != n_vertex:
+                raise ValueError("labels deve ter um rótulo por vértice")
+            self._labels = [str(l) for l in labels]
 
     def _initGraph(self):
         n = self.getVertexCount()
@@ -19,6 +25,8 @@ class AdjacencyMatrixGraph(AbstractGraph):
         self._edges = [[0] * n for _ in range(n)]
 
         self._vertexweight = [0] * n
+
+        self._labels = [str(i) for i in range(n)]  # rótulo padrão = índice 
 
     def _validation(self, u: int, v: int = None) -> None:
         n = self.getVertexCount()
@@ -154,9 +162,36 @@ class AdjacencyMatrixGraph(AbstractGraph):
     def isCompleteGraph(self):
         return super().isCompleteGraph()
 
+    # --- rótulos ---
+    def setVertexLabel(self, v, label):
+        self._validation(v)
+
+        self._labels[v] = str(label)
+
+    def getVertexLabel(self, v):
+        self._validation(v)
+
+        return self._labels[v]
+
+    def getVertexByLabel(self, label):
+        """Retorna o índice do vértice com esse rótulo (ou None)."""
+        try:
+            return self._labels.index(str(label))
+        except ValueError:
+            return None
+
+    # --- exportação ---
     def exportToGEPHI(self, path):
-        numpy_matrix = np.array(self._matrix)
+        numpy_matrix = np.array(self._edges)
 
         G = nx.from_numpy_array(numpy_matrix, create_using=nx.DiGraph)
 
-        nx.write_gexf(G, path)
+        # o networkx usa o atributo "label" como rótulo do nó no GEXF
+        nx.set_node_attributes(
+            G, {i: label for i, label in enumerate(self._labels)}, "label"
+        )
+
+        path = Path(path)
+        path.mkdir(parents=True, exist_ok=True)
+
+        nx.write_gexf(G, path / "matrix_graph.gexf")
