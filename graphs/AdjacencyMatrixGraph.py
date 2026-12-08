@@ -191,7 +191,7 @@ class AdjacencyMatrixGraph(AbstractGraph):
             G, {i: label for i, label in enumerate(self._labels)}, "label"
         )
 
-        path = Path(path)
-        path.mkdir(parents=True, exist_ok=True)
+        gephi_path = Path("gephi")
+        gephi_path.mkdir(parents=True, exist_ok=True)
 
-        nx.write_gexf(G, path / "matrix_graph.gexf")
+        nx.write_gexf(G, gephi_path / f"{path}.gexf")

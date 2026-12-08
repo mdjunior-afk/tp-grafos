@@ -2,83 +2,174 @@ from graphs.AdjacencyMatrixGraph import AdjacencyMatrixGraph
 
 import json
 
-ISSUE_COMMENT_WEIGHT = 2
-ISSUE_CLOSED_EVENT_WEIGHT = 3
-
-class IssuesGraph:
+class Metadata:
     def __init__(self):
-        pass
+        self.issues : dict = None
+        self.pull_requests : dict = None
 
-    @staticmethod
-    def _get_all_users():
-        def _get_author_login(author: dict):
-            return author["login"] if author is not None else "ghost"
-        users = set()
-        relation = dict()
+        self.users : dict = dict()
+        self.comments_relation : dict = dict()
+        self.closed_issue_relation : dict = dict()
+        self.review_prs_relation : dict = dict()
 
+        self._get_files()
+        
+        self._get_comments()
+        self._get_closed_issues()
+        self._get_review_prs()
+
+    def _get_files(self) -> None:
         with open("data/gold/issues_all.json", "r") as f:
-            issues = json.load(f)
+            self.issues = json.load(f)
 
-        for issue in issues:
-            author = issue["author"]
-            authorlogin = _get_author_login(author)
+        with open("data/gold/prs_all.json", "r") as f:
+            self.pull_requests = json.load(f)
 
-            users.add(authorlogin)
+    def _get_author_login(self, author: dict) -> str:
+        return author["login"] if author is not None else "ghost"
+
+    def _get_review_prs(self):
+        users : set = set()
+
+        for pr in self.pull_requests:
+            pr_author = self._get_author_login(pr["author"])
+
+            if pr["mergedBy"]:
+                mergedby_actor = self._get_author_login(pr["mergedBy"])
+
+                users.add(mergedby_actor)
+
+            reviews_nodes = pr["reviews"]["nodes"]
+            reviews_authors : set = set()
+
+            if reviews_nodes:
+                for review in reviews_nodes:
+                    review_author = review["author"]
+
+                    if review_author["__typename"] == "User":
+                        review_author = self._get_author_login(review_author)
+
+                        if review_author != pr_author:
+                            users.add(review_author)
+
+                            reviews_authors.add(review_author)
+
+            self.review_prs_relation[pr["number"]] = {"authorlogin": pr_author, "mergedBy": mergedby_actor, "reviews_authors": reviews_authors}
+
+        users_index = dict()
+        for index, user in enumerate(users, start=len(self.users)):
+            users_index[user] = index
+
+        self.users.update(users_index)
+
+    def _get_closed_issues(self):
+        for issue in self.issues:
+            issue_author = self._get_author_login(issue["author"])
+
+            timeline_nodes = issue["timelineItems"]["nodes"]
+            closed_event_login = ""
+
+            if timeline_nodes:
+                last_event = timeline_nodes[0]
+                actor = last_event["actor"]
+
+                if actor:
+                    if actor["__typename"] == "User":
+                        actor = self._get_author_login(actor)
+
+                        if actor != issue_author:
+                            closed_event_login = actor
+
+            self.closed_issue_relation[issue["number"]] = {"authorlogin": issue_author, "closed_event_login": closed_event_login}
+
+    def _get_comments(self):
+        users = set()
+
+        for issue in self.issues:
+            issue_author = self._get_author_login(issue["author"])
+
+            users.add(issue_author)
 
             comment_actors = set()
             comment_nodes = issue["comments"]["nodes"]
 
             if comment_nodes:
                 for comment in comment_nodes:
-                    c_author = comment["author"]
+                    comment_author = comment["author"]
 
-                    if c_author:
-                        if c_author["__typename"] == "User":
-                            c_authorlogin = _get_author_login(c_author)
+                    if comment_author:
+                        if comment_author["__typename"] == "User":
+                            comment_author = self._get_author_login(comment_author)
 
-                            users.add(c_authorlogin)
+                            users.add(comment_author)
 
-                            if c_authorlogin != authorlogin:
-                                comment_actors.add(c_authorlogin)
+                            if comment_author != issue_author: # loops não são permitidos
+                                comment_actors.add(comment_author)
 
-            timeline_nodes = issue["timelineItems"]["nodes"]
-            closed_event_login = ""
-            if timeline_nodes:
-                last_event = timeline_nodes[0]
-                t_actor = last_event["actor"]
+            self.comments_relation[issue["number"]] = {"authorlogin": issue_author, "comment_authors": comment_actors, "type": "issue"}
 
-                if t_actor:
-                    if t_actor["__typename"] == "User":
-                        t_actorlogin = _get_author_login(t_actor)
+        for pr in self.pull_requests:
+            pr_author = self._get_author_login(pr["author"])
 
-                        if t_actorlogin != authorlogin:
-                            closed_event_login = t_actorlogin
+            users.add(pr_author)
 
-            relation[issue["number"]] = {"authorlogin": authorlogin, "comment_actors": comment_actors, "closed_event_login": closed_event_login}
+            comment_actors = set()
+            comment_nodes = pr["comments"]["nodes"]
+
+            if comment_nodes:
+                for comment in comment_nodes:
+                    comment_author = comment["author"]
+
+                    if comment_author:
+                        if comment_author["__typename"] == "User":
+                            comment_author = self._get_author_login(comment_author)
+
+                            users.add(comment_author)
+
+                            if comment_author != pr_author: # loops não são permitidos
+                                comment_actors.add(comment_author)
+
+            self.comments_relation[pr["number"]] = {"authorlogin": pr_author, "comment_authors": comment_actors, "type": "pull_request"}
 
         users_index = dict()
-        for index, user in enumerate(users):
+        for index, user in enumerate(users, start=len(self.users)):
             users_index[user] = index
 
-        return users_index, relation
+        self.users.update(users_index)
 
-users, relation = IssuesGraph._get_all_users()
+ISSUE_COMMENT_WEIGHT = 2
+CLOSED_ISSUE_WEIGHT = 3
 
-print(users)
+metadata = Metadata()
 
-matrix_graph = AdjacencyMatrixGraph(len(users), list(users))
+def create_comment_graph():
+    comment_graph = AdjacencyMatrixGraph(len(metadata.users), list(metadata.users))
 
-for _, rel in relation.items():
-    v = users[rel["authorlogin"]]
-    
-    """for c_actor in rel["comment_actors"]:
-        u = users[c_actor], 
-        matrix_graph.addEdge(u, v)
-        matrix_graph.setEdgeWeight(u, v, ISSUE_COMMENT_WEIGHT)"""
+    for rel in metadata.comments_relation.values():
+        v = metadata.users[rel["authorlogin"]] # pega o indice do usuario que criou a issue ou pr
 
-    if rel["closed_event_login"] != "":
-        u_t = users[rel["closed_event_login"]]
-        matrix_graph.addEdge(u_t, v)
-        matrix_graph.setEdgeWeight(u_t, v, ISSUE_CLOSED_EVENT_WEIGHT)
+        for c_author in rel["comment_authors"]:
+            u = metadata.users[c_author] # pega o indice do usuario que comentou
 
-matrix_graph.exportToGEPHI("gephi")
+            comment_graph.addEdge(u, v)
+            comment_graph.setEdgeWeight(u, v, ISSUE_COMMENT_WEIGHT)
+
+    comment_graph.exportToGEPHI("comment_graph")
+
+def create_closed_issue_graph():
+    closed_issue_graph = AdjacencyMatrixGraph(len(metadata.users), list(metadata.users))
+
+    for rel in metadata.closed_issue_relation.values():
+        v = metadata.users[rel["authorlogin"]] # pega o indice do usuario que criou a issue ou pr
+
+        if rel["closed_event_login"] != "":
+            u = metadata.users[rel["closed_event_login"]]
+            closed_issue_graph.addEdge(u, v)
+            closed_issue_graph.setEdgeWeight(u, v, CLOSED_ISSUE_WEIGHT)
+
+    closed_issue_graph.exportToGEPHI("raw_closed_issue_graph")
+
+def create_review_graph():
+    print(metadata.review_prs_relation)
+
+create_review_graph()
