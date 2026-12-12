@@ -300,7 +300,7 @@ def create_consolidated_graph(limit: int = 20, comment_limit: int = 2):
 
 comments_graph = create_comment_graph()
 
-from algorithms.collaboration import CoefficientClustering
+from algorithms.collaboration import *
 
 example_graph = AdjacencyMatrixGraph(5)
 
@@ -315,4 +315,5 @@ example_graph.addEdge(3, 4)
 
 example_graph.showAdjacencyMatrix()
 
-cc = CoefficientClustering(comments_graph.getMatrix())
+#cc = CoefficientClustering(comments_graph.getMatrix())
+pr = PageRank(matrix=comments_graph.getMatrix(), non_directional=True, labels=comments_graph._labels)
