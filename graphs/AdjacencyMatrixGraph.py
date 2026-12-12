@@ -33,6 +33,9 @@ class AdjacencyMatrixGraph(AbstractGraph):
         if not (0 <= u < n) or (v is not None and not (0 <= v < n)):
             raise IndexError("Vértice inválido: verifique os valores de u e v")
 
+    def getMatrix(self):
+        return self._edges
+
     def showAdjacencyMatrix(self):
         n = self.getVertexCount()
         # header

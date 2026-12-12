@@ -169,8 +169,6 @@ MERGED_WEIGHT = 5
 
 metadata = Metadata()
 
-print(metadata.users)
-
 def create_comment_graph():
     comment_graph = AdjacencyMatrixGraph(len(metadata.users), list(metadata.users))
 
@@ -184,6 +182,8 @@ def create_comment_graph():
             comment_graph.setEdgeWeight(u, v, ISSUE_COMMENT_WEIGHT)
 
     comment_graph.exportToGEPHI("comment_graph")
+
+    return comment_graph
 
 def create_closed_issue_graph():
     closed_issue_graph = AdjacencyMatrixGraph(len(metadata.users), list(metadata.users))
@@ -296,4 +296,23 @@ def create_consolidated_graph(limit: int = 20, comment_limit: int = 2):
 
     consolidated_graph.exportToGEPHI("raw_consolidate_graph")
 
-create_consolidated_graph()
+    return consolidated_graph
+
+comments_graph = create_comment_graph()
+
+from algorithms.collaboration import CoefficientClustering
+
+example_graph = AdjacencyMatrixGraph(5)
+
+# Triângulo 0-1-2
+example_graph.addEdge(0, 1)
+example_graph.addEdge(0, 2)
+example_graph.addEdge(1, 2)
+
+# Cauda: 2-3 e 3-4
+example_graph.addEdge(2, 3)
+example_graph.addEdge(3, 4)
+
+example_graph.showAdjacencyMatrix()
+
+cc = CoefficientClustering(comments_graph.getMatrix())
