@@ -32,33 +32,45 @@ class Metadata:
         users : set = set()
 
         for pr in self.pull_requests:
-            pr_author = self._get_author_login(pr["author"])
+            pr_author = pr["author"]
+            merged_by = pr["mergedBy"] or None
 
-            if pr["mergedBy"]:
-                mergedby_actor = self._get_author_login(pr["mergedBy"])
+            if pr_author["__typename"] != "User": # não é permitido bots
+                continue
 
-                users.add(mergedby_actor)
+            pr_author_login = self._get_author_login(pr_author)
+            users.add(pr_author_login)
+            
+            if merged_by:
+                merged_by = self._get_author_login(merged_by)
 
-            reviews_nodes = pr["reviews"]["nodes"]
-            reviews_authors : set = set()
+                if merged_by == pr_author_login:
+                    continue
 
-            if reviews_nodes:
-                for review in reviews_nodes:
-                    review_author = review["author"]
+            review_nodes = pr["reviews"]["nodes"]
+            review_authors = set()
 
-                    if review_author["__typename"] == "User":
-                        review_author = self._get_author_login(review_author)
+            for review in review_nodes:
+                r_author = review["author"]
 
-                        if review_author != pr_author:
-                            users.add(review_author)
+                if r_author["__typename"] != "User":
+                    continue
 
-                            reviews_authors.add(review_author)
+                r_author_login = self._get_author_login(r_author)
 
-            self.review_prs_relation[pr["number"]] = {"authorlogin": pr_author, "mergedBy": mergedby_actor, "reviews_authors": reviews_authors}
+                users.add(r_author_login)
+
+                if pr_author_login != r_author_login:
+                    review_authors.add(r_author_login)
+
+            self.review_prs_relation[pr["number"]] = {"author_login": pr_author_login, "review_authors": review_authors, "merged_by": merged_by}
 
         users_index = dict()
-        for index, user in enumerate(users, start=len(self.users)):
-            users_index[user] = index
+        index = len(self.users)
+        for user in users:
+            if user not in self.users:
+                users_index[user] = index
+                index += 1
 
         self.users.update(users_index)
 
@@ -86,6 +98,12 @@ class Metadata:
         users = set()
 
         for issue in self.issues:
+            issue_author = issue["author"]
+
+            if issue_author:
+                if issue_author["__typename"] != "User":
+                    continue
+            
             issue_author = self._get_author_login(issue["author"])
 
             users.add(issue_author)
@@ -109,6 +127,12 @@ class Metadata:
             self.comments_relation[issue["number"]] = {"authorlogin": issue_author, "comment_authors": comment_actors, "type": "issue"}
 
         for pr in self.pull_requests:
+            pr_author = pr["author"]
+
+            if pr_author:
+                if pr_author["__typename"] != "User":
+                    continue
+            
             pr_author = self._get_author_login(pr["author"])
 
             users.add(pr_author)
@@ -133,14 +157,19 @@ class Metadata:
 
         users_index = dict()
         for index, user in enumerate(users, start=len(self.users)):
-            users_index[user] = index
+            if user not in self.users:
+                users_index[user] = index
 
         self.users.update(users_index)
 
 ISSUE_COMMENT_WEIGHT = 2
 CLOSED_ISSUE_WEIGHT = 3
+REVIEW_WEIGHT = 4
+MERGED_WEIGHT = 5
 
 metadata = Metadata()
+
+print(metadata.users)
 
 def create_comment_graph():
     comment_graph = AdjacencyMatrixGraph(len(metadata.users), list(metadata.users))
@@ -170,6 +199,101 @@ def create_closed_issue_graph():
     closed_issue_graph.exportToGEPHI("raw_closed_issue_graph")
 
 def create_review_graph():
-    print(metadata.review_prs_relation)
+    review_graph = AdjacencyMatrixGraph(len(metadata.users), list(metadata.users))
 
-create_review_graph()
+    for rel in metadata.review_prs_relation.values():
+        v = metadata.users[rel["author_login"]]
+
+        for r_author in rel["review_authors"]:
+            u = metadata.users[r_author]
+            #print(u, v)
+            review_graph.addEdge(u, v)
+            review_graph.setEdgeWeight(u, v, REVIEW_WEIGHT)
+
+        merged_by = rel["merged_by"]
+
+        if merged_by:
+            u = metadata.users[merged_by]
+            review_graph.addEdge(u, v)
+            review_graph.setEdgeWeight(u, v, MERGED_WEIGHT)
+
+    review_graph.exportToGEPHI("raw_review_graph")
+
+def create_consolidated_graph(limit: int = 20, comment_limit: int = 2):
+    consolidated_graph = AdjacencyMatrixGraph(len(metadata.users), list(metadata.users))
+    
+    comments_relation = metadata.comments_relation
+    closed_issues_relation = metadata.closed_issue_relation
+    reviews_relation = metadata.review_prs_relation
+
+    # pega os x-limit primeiros de cada relation
+
+    index = 0
+    used_users = set()
+
+    while index < limit:
+        c_count, ci_count, r_count, m_count = 0, 0, 0, 0
+        
+        for comment in comments_relation.values():
+            if c_count >= limit:
+                print("Atingiu o limite dos comentários!")
+                break
+
+            v = metadata.users[comment["authorlogin"]]
+            c_authors = list(comment["comment_authors"])[:comment_limit]
+
+            for c_author in c_authors:
+                u = metadata.users[c_author]
+
+                if not consolidated_graph.hasEdge(u, v):
+                    consolidated_graph.addEdge(u, v)
+                    consolidated_graph.setEdgeWeight(u, v, ISSUE_COMMENT_WEIGHT)
+                    c_count += 1
+
+        for event in closed_issues_relation.values():
+            if ci_count > limit:
+                print("Atingiu o limite máximo para abertura/fechamento de issues!")
+                break
+            
+            v = metadata.users[event["authorlogin"]]
+
+            if event["closed_event_login"]:
+                u = metadata.users[event["closed_event_login"]]
+
+                if not consolidated_graph.hasEdge(u, v):
+                    consolidated_graph.addEdge(u, v)
+                    consolidated_graph.setEdgeWeight(u, v, CLOSED_ISSUE_WEIGHT)
+                    ci_count += 1
+
+        for review in reviews_relation.values():
+            if r_count >= limit and m_count >= limit:
+                print("Atingiu o limite máximo para as reviews!")
+                break
+            
+            v = metadata.users[review["author_login"]]
+            r_authors = list(review["review_authors"])[:comment_limit]
+
+            if r_count < limit:
+                for r_author in r_authors:
+                    u = metadata.users[r_author]
+
+                    if not consolidated_graph.hasEdge(u, v):
+                        consolidated_graph.addEdge(u, v)
+                        consolidated_graph.setEdgeWeight(u, v, REVIEW_WEIGHT)
+                        r_count += 1
+
+            merged_by = review["merged_by"]
+
+            if merged_by:
+                u = metadata.users[merged_by]
+
+                if not consolidated_graph.hasEdge(u, v):
+                    consolidated_graph.addEdge(u, v)
+                    consolidated_graph.setEdgeWeight(u, v, MERGED_WEIGHT)
+                    m_count += 1
+        
+        index += 1
+
+    consolidated_graph.exportToGEPHI("raw_consolidate_graph")
+
+create_consolidated_graph()
