@@ -89,6 +89,9 @@ class AdjacencyListGraph(AbstractGraph):
     def setEdgeWeight(self, u, v, w):
         self._validation(u, v)
 
+        if w == 0:
+            raise Exception("Não é possível deixar o peso da aresta como 0 (0 = não possui aresta)")
+
         if self.hasEdge(u, v):
             vertex = self._vertices[u]
 
@@ -158,15 +161,10 @@ class AdjacencyListGraph(AbstractGraph):
     def isCompleteGraph(self):
         return super().isCompleteGraph()
 
-    def exportToGEPHI(self, path):
-        edges = [(n.index, s.index) for n in self._list for s in n.sucessors]
-
-        G = nx.from_edgelist(edgelist=edges, create_using=nx.DiGraph)
-
-        path = Path(path)
-
-        if path.exists():
-            nx.write_gexf(G, path / "adjacency_list_graph.gefx")
+    def _iterEdges(self):
+        for vert in self._vertices:
+            for s, w in zip(vert.sucessors, vert.edge_weights):
+                yield vert.index, s.index, w
 
 graph = AdjacencyListGraph(3)
 graph.showAdjacencyList()

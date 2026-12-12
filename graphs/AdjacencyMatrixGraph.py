@@ -1,9 +1,5 @@
 from graphs.AbstractGraph import *
 
-import numpy as np
-import networkx as nx
-from pathlib import Path
-
 class AdjacencyMatrixGraph(AbstractGraph):
     def __init__(self, n_vertex: int, labels: list[str] = None) -> None:
         super().__init__(n_vertex)
@@ -34,7 +30,7 @@ class AdjacencyMatrixGraph(AbstractGraph):
             raise IndexError("Vértice inválido: verifique os valores de u e v")
 
     def getMatrix(self):
-        return self._edges
+        return self._edges.copy()
 
     def showAdjacencyMatrix(self):
         n = self.getVertexCount()
@@ -133,6 +129,9 @@ class AdjacencyMatrixGraph(AbstractGraph):
     def setEdgeWeight(self, u, v, w):
         self._validation(u, v)
 
+        if w == 0:
+            raise Exception("Não é possível deixar o peso da aresta como 0 (0 = não possui aresta)")
+
         if self.hasEdge(u, v):
             self._edges[u][v] = w
 
@@ -183,18 +182,8 @@ class AdjacencyMatrixGraph(AbstractGraph):
         except ValueError:
             return None
 
-    # --- exportação ---
-    def exportToGEPHI(self, path):
-        numpy_matrix = np.array(self._edges)
-
-        G = nx.from_numpy_array(numpy_matrix, create_using=nx.DiGraph)
-
-        # o networkx usa o atributo "label" como rótulo do nó no GEXF
-        nx.set_node_attributes(
-            G, {i: label for i, label in enumerate(self._labels)}, "label"
-        )
-
-        gephi_path = Path("gephi")
-        gephi_path.mkdir(parents=True, exist_ok=True)
-
-        nx.write_gexf(G, gephi_path / f"{path}.gexf")
+    def _iterEdges(self):
+        for u, linha in enumerate(self._edges):
+            for v, w in enumerate(linha):
+                if w != 0:
+                    yield u, v, w
