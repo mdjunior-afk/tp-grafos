@@ -1,8 +1,9 @@
 from graphs.AdjacencyMatrixGraph import AdjacencyMatrixGraph
+from graphs.AdjacencyListGraph import AdjacencyListGraph
 
 from algorithms.collaboration import *
 
-import json
+import json, argparse
 
 class Metadata:
     def __init__(self):
@@ -169,7 +170,13 @@ CLOSED_ISSUE_WEIGHT = 3
 REVIEW_WEIGHT = 4
 MERGED_WEIGHT = 5
 
-metadata = Metadata()
+metadata: Metadata | None = None
+
+def getmetadata() -> Metadata:
+    global metadata
+    if metadata is None:
+        metadata = Metadata()
+    return metadata
 
 def add_weight(g, u, v, w):
     if g.hasEdge(u, v):
@@ -326,24 +333,191 @@ def create_consolidated_graph(limit: int = 1500, comment_limit: int = 2):
 
     return consolidated_graph
 
-create_comment_graph()
-create_closed_issue_graph()
-create_review_graph()
-create_consolidated_graph()
+def ler_int(prompt: str) -> int:
+    while True:
+        try:
+            return int(input(prompt).strip())
+        except ValueError:
+            print("Entrada inválida. Digite um número inteiro.")
 
 
-#example_graph = AdjacencyMatrixGraph(5)
+def ler_float(prompt: str) -> float:
+    while True:
+        try:
+            return float(input(prompt).strip().replace(",", "."))
+        except ValueError:
+            print("Entrada inválida. Digite um número.")
 
-# Triângulo 0-1-2
-#example_graph.addEdge(0, 1)
-#example_graph.addEdge(0, 2)
-#example_graph.addEdge(1, 2)
 
-# Cauda: 2-3 e 3-4
-#example_graph.addEdge(2, 3)
-#example_graph.addEdge(3, 4)
+def exportar_grafo_usuario(graph):
+    nome = input("Nome base do arquivo GEPHI (padrão: custom_graph): ").strip() or "custom_graph"
+    labels = getattr(graph, "_labels", None)
+    graph.exportToGEPHI(nome, labels=labels)
+    print(f"Grafo exportado como '{nome}'.")
 
-#example_graph.showAdjacencyMatrix()
 
-#cc = CoefficientClustering(comments_graph.getMatrix())
-#pr = PageRank(matrix=comments_graph.getMatrix(), non_directional=True, labels=comments_graph._labels)
+def menu_grafo_manual(graph, tipo: str):
+    while True:
+        print(f"\n=== MENU DO GRAFO ({tipo.upper()}) ===")
+        print("[1] Adicionar aresta (u, v)")
+        print("[2] Remover aresta (u, v)")
+        print("[3] Definir peso da aresta (u, v)")
+        print("[4] Consultar peso da aresta (u, v)")
+        print("[5] Verificar se existe aresta (u, v)")
+        print("[6] Visualizar estrutura do grafo")
+        print("[7] Grau de entrada / saída de um vértice")
+        print("[8] Verificar se o grafo é conectado")
+        if hasattr(graph, "setVertexLabel"):
+            print("[9] Definir rótulo de um vértice")
+            print("[10] Exportar grafo para GEPHI")
+        else:
+            print("[9] Exportar grafo para GEPHI")
+        print("[0] Sair")
+
+        opcao = input("Escolha uma opção: ").strip()
+
+        try:
+            if opcao == "1":
+                u = ler_int("Digite u: ")
+                v = ler_int("Digite v: ")
+                graph.addEdge(u, v)
+                print(f"Aresta ({u}, {v}) adicionada.")
+
+            elif opcao == "2":
+                u = ler_int("Digite u: ")
+                v = ler_int("Digite v: ")
+                graph.removeEdge(u, v)
+                print(f"Aresta ({u}, {v}) removida.")
+
+            elif opcao == "3":
+                u = ler_int("Digite u: ")
+                v = ler_int("Digite v: ")
+                w = ler_float("Digite o peso: ")
+                graph.setEdgeWeight(u, v, w)
+                print(f"Peso da aresta ({u}, {v}) definido para {w}.")
+
+            elif opcao == "4":
+                u = ler_int("Digite u: ")
+                v = ler_int("Digite v: ")
+                print(f"Peso ({u}, {v}): {graph.getEdgeWeight(u, v)}")
+
+            elif opcao == "5":
+                u = ler_int("Digite u: ")
+                v = ler_int("Digite v: ")
+                print(f"Existe aresta ({u}, {v})? {graph.hasEdge(u, v)}")
+
+            elif opcao == "6":
+                if isinstance(graph, AdjacencyMatrixGraph):
+                    graph.showAdjacencyMatrix()
+                elif isinstance(graph, AdjacencyListGraph):
+                    graph.showAdjacencyList()
+
+            elif opcao == "7":
+                v = ler_int("Digite o vértice v: ")
+                print(f"In-degree de {v}: {graph.getVertexInDegree(v)}")
+                print(f"Out-degree de {v}: {graph.getVertexOutDegree(v)}")
+
+            elif opcao == "8":
+                print(f"Conectado: {graph.isConnected()}")
+
+            elif opcao == "9" and hasattr(graph, "setVertexLabel"):
+                v = ler_int("Digite o vértice v: ")
+                label = input("Digite o novo rótulo: ").strip()
+                graph.setVertexLabel(v, label)
+                print(f"Rótulo do vértice {v} atualizado para '{label}'.")
+
+            elif (opcao == "10" and hasattr(graph, "setVertexLabel")) or (
+                opcao == "9" and not hasattr(graph, "setVertexLabel")
+            ):
+                exportar_grafo_usuario(graph)
+
+            elif opcao == "0":
+                print("Encerrando...")
+                break
+
+            else:
+                print("Opção inválida.")
+
+        except Exception as e:
+            print(f"Erro: {e}")
+
+
+def menu_github():
+    getmetadata()  # Garante carregamento dos arquivos JSON do GitHub
+
+    while True:
+        print("\n=== MENU GITHUB (SOMENTE VISUALIZAÇÃO E EXPORTAÇÃO) ===")
+        print("[1] Ver matriz de adjacência (grafo consolidado)")
+        print("[2] Exportar Grafo de Comentários (GEPHI)")
+        print("[3] Exportar Grafo de Fechamento de Issues (GEPHI)")
+        print("[4] Exportar Grafo de Review (GEPHI)")
+        print("[5] Exportar Grafo Consolidado (GEPHI)")
+        print("[6] Exportar TODOS os grafos de colaboração (GEPHI)")
+        print("[0] Sair")
+
+        opcao = input("Escolha uma opção: ").strip()
+
+        try:
+            if opcao == "1":
+                g = create_consolidated_graph()
+                g.showAdjacencyMatrix()
+            elif opcao == "2":
+                create_comment_graph()
+            elif opcao == "3":
+                create_closed_issue_graph()
+            elif opcao == "4":
+                create_review_graph()
+            elif opcao == "5":
+                limit = ler_int("Limite de registros (padrão 1500): ")
+                comment_limit = ler_int("Limite por comentário/review (padrão 2): ")
+                create_consolidated_graph(limit=limit, comment_limit=comment_limit)
+            elif opcao == "6":
+                create_comment_graph()
+                create_closed_issue_graph()
+                create_review_graph()
+                create_consolidated_graph()
+            elif opcao == "0":
+                print("Encerrando...")
+                break
+            else:
+                print("Opção inválida.")
+        except Exception as e:
+            print(f"Erro: {e}")
+
+
+def parse_args():
+    parser = argparse.ArgumentParser(description="CLI para manipulação e exportação de grafos.")
+    parser.add_argument(
+        "tipo",
+        choices=["matrix", "list", "github"],
+        help="Tipo de grafo/modo: 'matrix', 'list' ou 'github'",
+    )
+    parser.add_argument(
+        "--vertices",
+        type=int,
+        default=5,
+        help="Quantidade de vértices para 'matrix' ou 'list' (padrão: 5)",
+    )
+    return parser.parse_args()
+
+
+def main():
+    args = parse_args()
+
+    if args.tipo in ("matrix", "list"):
+        if args.vertices < 0:
+            raise ValueError("A quantidade de vértices não pode ser negativa.")
+
+        graph = (
+            AdjacencyMatrixGraph(args.vertices)
+            if args.tipo == "matrix"
+            else AdjacencyListGraph(args.vertices)
+        )
+        menu_grafo_manual(graph, args.tipo)
+
+    elif args.tipo == "github":
+        menu_github()
+
+
+if __name__ == "__main__":
+    main()
