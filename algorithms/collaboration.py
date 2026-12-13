@@ -67,12 +67,62 @@ class CoefficientClustering:
 
         for index in range(self.graph.shape[0]):
             l_coefficient = self.local_coefficient(index)
-            print(f"Vértice: {index}, Coeficiente de Agrupamento: {l_coefficient}")
+            #print(f"Vértice: {index}, Coeficiente de Agrupamento: {l_coefficient}")
 
             sum += l_coefficient
 
         print("Coeficiente Global:", (sum / self.graph.shape[0]).round(2), "Densidade", self.density())
 
 class PageRank:
-    def __init__(self):
-        pass
+    def __init__(self, matrix, non_directional=False, labels=[]):
+        self.graph = np.array(matrix)
+
+        self.labels = labels
+
+        if non_directional:
+            self.graph = np.maximum(self.graph, self.graph.T)
+            np.fill_diagonal(self.graph, 0)
+
+        self.rank = self.get_rank()
+
+        self.get_top10()
+
+        #np.savetxt("rank.csv", self.rank, delimiter=",")
+
+    def get_rank(self, max_iter=100, d=0.85, tol=1e-6):
+        n = self.graph.shape[0]
+        out = self.graph.sum(axis=1)
+        pr = np.full(n, 1.0 / n)
+
+        for _ in range(max_iter):
+            dangling = pr[out == 0].sum()
+            new = np.zeros(n)
+
+            for u in range(n):
+                soma = 0.0
+                for v in range(n):
+                    if self.graph[v, u] > 0 and out[v] > 0:
+                        soma += pr[v] * self.graph[v, u] / out[v]
+                new[u] = (1 - d) / n + d * (soma + dangling / n)
+
+            if np.abs(new - pr).sum() < tol:
+                return new
+            
+            pr = new
+
+        return pr
+
+    def get_top10(self):
+        import pandas as pd
+
+        df = pd.DataFrame({
+            "id_user": np.arange(len(self.labels)),
+            "login": self.labels,
+            "page_rank": self.rank,
+            "grau_entrada": (self.graph > 0).sum(axis=0),
+            "peso_entrada": self.graph.sum(axis=0),        
+            "grau_saida": (self.graph > 0).sum(axis=1),    
+        })
+
+        print(df.sort_values("page_rank", ascending=False).head(10))
+        return df
