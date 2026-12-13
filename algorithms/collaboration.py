@@ -3,6 +3,7 @@ import numpy as np
 class CoefficientClustering:
     def __init__(self, matrix):
         self.graph = None
+        self.coefs = []
 
         self.non_directional_graph(matrix)
         self.neighboor_count()
@@ -47,7 +48,7 @@ class CoefficientClustering:
                     if self.graph[i_index, j_index + 1] == 1:
                         edges += 1
 
-        return (edges / (neighbours * (neighbours - 1) / 2)).round(2)
+        return (edges / (neighbours * (neighbours - 1) / 2))
 
     def density(self):
         n = self.graph.shape[0]
@@ -67,6 +68,7 @@ class CoefficientClustering:
 
         for index in range(self.graph.shape[0]):
             l_coefficient = self.local_coefficient(index)
+            self.coefs.append(l_coefficient)
             #print(f"Vértice: {index}, Coeficiente de Agrupamento: {l_coefficient}")
 
             sum += l_coefficient

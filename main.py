@@ -1,5 +1,7 @@
 from graphs.AdjacencyMatrixGraph import AdjacencyMatrixGraph
 
+from algorithms.collaboration import *
+
 import json
 
 class Metadata:
@@ -169,6 +171,13 @@ MERGED_WEIGHT = 5
 
 metadata = Metadata()
 
+def add_weight(g, u, v, w):
+    if g.hasEdge(u, v):
+        g.setEdgeWeight(u, v, g.getEdgeWeight(u, v) + w)
+    else:
+        g.addEdge(u, v)
+        g.setEdgeWeight(u, v, w)
+
 def create_comment_graph():
     comment_graph = AdjacencyMatrixGraph(len(metadata.users), list(metadata.users))
 
@@ -178,10 +187,16 @@ def create_comment_graph():
         for c_author in rel["comment_authors"]:
             u = metadata.users[c_author] # pega o indice do usuario que comentou
 
-            comment_graph.addEdge(u, v)
-            comment_graph.setEdgeWeight(u, v, ISSUE_COMMENT_WEIGHT)
+            add_weight(comment_graph, u, v, ISSUE_COMMENT_WEIGHT)
 
-    comment_graph.exportToGEPHI("comment_graph")
+    print("Grafo de Comentário")
+    pr = PageRank(comment_graph.getMatrix(), False, comment_graph._labels).rank
+    coef = CoefficientClustering(comment_graph.getMatrix())
+
+    graus = (coef.graph > 0).sum(axis=1)      # A_sim: matriz simetrizada
+    clustering = [c if graus[i] >= 2 else None for i, c in enumerate(coef.coefs)]
+
+    comment_graph.exportToGEPHI("raw_comment_graph", labels=comment_graph._labels, node_attrs={"pagerank": list(pr), "clustering": list(clustering)})
 
     return comment_graph
 
@@ -193,10 +208,16 @@ def create_closed_issue_graph():
 
         if rel["closed_event_login"] != "":
             u = metadata.users[rel["closed_event_login"]]
-            closed_issue_graph.addEdge(u, v)
-            closed_issue_graph.setEdgeWeight(u, v, CLOSED_ISSUE_WEIGHT)
+            add_weight(closed_issue_graph, u, v, CLOSED_ISSUE_WEIGHT)
 
-    closed_issue_graph.exportToGEPHI("raw_closed_issue_graph")
+    print("Grafo de Fechamento de Issues")
+    pr = PageRank(closed_issue_graph.getMatrix(), False, closed_issue_graph._labels).rank
+    coef = CoefficientClustering(closed_issue_graph.getMatrix())
+
+    graus = (coef.graph > 0).sum(axis=1)      # A_sim: matriz simetrizada
+    clustering = [c if graus[i] >= 2 else None for i, c in enumerate(coef.coefs)]
+
+    closed_issue_graph.exportToGEPHI("raw_closed_issue_graph", labels=closed_issue_graph._labels, node_attrs={"pagerank": list(pr), "clustering": list(clustering)})
 
 def create_review_graph():
     review_graph = AdjacencyMatrixGraph(len(metadata.users), list(metadata.users))
@@ -207,19 +228,25 @@ def create_review_graph():
         for r_author in rel["review_authors"]:
             u = metadata.users[r_author]
             #print(u, v)
-            review_graph.addEdge(u, v)
-            review_graph.setEdgeWeight(u, v, REVIEW_WEIGHT)
+            add_weight(review_graph, u, v, REVIEW_WEIGHT)
 
         merged_by = rel["merged_by"]
 
         if merged_by:
             u = metadata.users[merged_by]
             review_graph.addEdge(u, v)
-            review_graph.setEdgeWeight(u, v, MERGED_WEIGHT)
+            add_weight(review_graph, u, v, MERGED_WEIGHT)
 
-    review_graph.exportToGEPHI("raw_review_graph")
+    print("Grafo de Review")
+    pr = PageRank(review_graph.getMatrix(), False, review_graph._labels).rank
+    coef = CoefficientClustering(review_graph.getMatrix())
 
-def create_consolidated_graph(limit: int = 20, comment_limit: int = 2):
+    graus = (coef.graph > 0).sum(axis=1)      # A_sim: matriz simetrizada
+    clustering = [c if graus[i] >= 2 else None for i, c in enumerate(coef.coefs)]
+
+    review_graph.exportToGEPHI("raw_review_graph", labels=review_graph._labels, node_attrs={"pagerank": list(pr), "clustering": list(clustering)})
+
+def create_consolidated_graph(limit: int = 1500, comment_limit: int = 2):
     consolidated_graph = AdjacencyMatrixGraph(len(metadata.users), list(metadata.users))
     
     comments_relation = metadata.comments_relation
@@ -228,92 +255,95 @@ def create_consolidated_graph(limit: int = 20, comment_limit: int = 2):
 
     # pega os x-limit primeiros de cada relation
 
-    index = 0
     used_users = set()
 
-    while index < limit:
-        c_count, ci_count, r_count, m_count = 0, 0, 0, 0
+    c_count, ci_count, r_count, m_count = 0, 0, 0, 0
+    
+    for comment in comments_relation.values():
+        if c_count >= limit:
+            print("Atingiu o limite dos comentários!")
+            break
+
+        v = metadata.users[comment["authorlogin"]]
+        c_authors = list(comment["comment_authors"])[:comment_limit]
+
+        for c_author in c_authors:
+            u = metadata.users[c_author]
+
+            if not consolidated_graph.hasEdge(u, v):
+                add_weight(consolidated_graph, u, v, ISSUE_COMMENT_WEIGHT)
+                c_count += 1
+
+    for event in closed_issues_relation.values():
+        if ci_count > limit:
+            print("Atingiu o limite máximo para abertura/fechamento de issues!")
+            break
         
-        for comment in comments_relation.values():
-            if c_count >= limit:
-                print("Atingiu o limite dos comentários!")
-                break
+        v = metadata.users[event["authorlogin"]]
 
-            v = metadata.users[comment["authorlogin"]]
-            c_authors = list(comment["comment_authors"])[:comment_limit]
+        if event["closed_event_login"]:
+            u = metadata.users[event["closed_event_login"]]
 
-            for c_author in c_authors:
-                u = metadata.users[c_author]
+            if not consolidated_graph.hasEdge(u, v):
+                add_weight(consolidated_graph, u, v, CLOSED_ISSUE_WEIGHT)
+                ci_count += 1
 
-                if not consolidated_graph.hasEdge(u, v):
-                    consolidated_graph.addEdge(u, v)
-                    consolidated_graph.setEdgeWeight(u, v, ISSUE_COMMENT_WEIGHT)
-                    c_count += 1
-
-        for event in closed_issues_relation.values():
-            if ci_count > limit:
-                print("Atingiu o limite máximo para abertura/fechamento de issues!")
-                break
-            
-            v = metadata.users[event["authorlogin"]]
-
-            if event["closed_event_login"]:
-                u = metadata.users[event["closed_event_login"]]
-
-                if not consolidated_graph.hasEdge(u, v):
-                    consolidated_graph.addEdge(u, v)
-                    consolidated_graph.setEdgeWeight(u, v, CLOSED_ISSUE_WEIGHT)
-                    ci_count += 1
-
-        for review in reviews_relation.values():
-            if r_count >= limit and m_count >= limit:
-                print("Atingiu o limite máximo para as reviews!")
-                break
-            
-            v = metadata.users[review["author_login"]]
-            r_authors = list(review["review_authors"])[:comment_limit]
-
-            if r_count < limit:
-                for r_author in r_authors:
-                    u = metadata.users[r_author]
-
-                    if not consolidated_graph.hasEdge(u, v):
-                        consolidated_graph.addEdge(u, v)
-                        consolidated_graph.setEdgeWeight(u, v, REVIEW_WEIGHT)
-                        r_count += 1
-
-            merged_by = review["merged_by"]
-
-            if merged_by:
-                u = metadata.users[merged_by]
-
-                if not consolidated_graph.hasEdge(u, v):
-                    consolidated_graph.addEdge(u, v)
-                    consolidated_graph.setEdgeWeight(u, v, MERGED_WEIGHT)
-                    m_count += 1
+    for review in reviews_relation.values():
+        if r_count >= limit and m_count >= limit:
+            print("Atingiu o limite máximo para as reviews!")
+            break
         
-        index += 1
+        v = metadata.users[review["author_login"]]
+        r_authors = list(review["review_authors"])[:comment_limit]
 
-    consolidated_graph.exportToGEPHI("raw_consolidate_graph")
+        if r_count < limit:
+            for r_author in r_authors:
+                u = metadata.users[r_author]
+
+                if not consolidated_graph.hasEdge(u, v):
+                    consolidated_graph.addEdge(u, v)
+                    add_weight(consolidated_graph, u, v, REVIEW_WEIGHT)
+                    r_count += 1
+
+        merged_by = review["merged_by"]
+
+        if merged_by:
+            u = metadata.users[merged_by]
+
+            if not consolidated_graph.hasEdge(u, v):
+                consolidated_graph.addEdge(u, v)
+                add_weight(consolidated_graph, u, v, MERGED_WEIGHT)
+                m_count += 1
+
+    print("Grafo Consolidada")
+    pr = PageRank(consolidated_graph.getMatrix(), False, consolidated_graph._labels).rank
+    coef = CoefficientClustering(consolidated_graph.getMatrix())
+
+    graus = (coef.graph > 0).sum(axis=1)      # A_sim: matriz simetrizada
+    clustering = [c if graus[i] >= 2 else None for i, c in enumerate(coef.coefs)]
+
+    consolidated_graph.exportToGEPHI("raw_consolidate_graph", labels=consolidated_graph._labels, node_attrs={"pagerank": list(pr), "clustering": list(clustering)})
 
     return consolidated_graph
 
-comments_graph = create_comment_graph()
+create_comment_graph()
+create_closed_issue_graph()
+create_review_graph()
+create_consolidated_graph()
 
-from algorithms.collaboration import *
 
-example_graph = AdjacencyMatrixGraph(5)
+#example_graph = AdjacencyMatrixGraph(5)
 
 # Triângulo 0-1-2
-example_graph.addEdge(0, 1)
-example_graph.addEdge(0, 2)
-example_graph.addEdge(1, 2)
+#example_graph.addEdge(0, 1)
+#example_graph.addEdge(0, 2)
+#example_graph.addEdge(1, 2)
 
 # Cauda: 2-3 e 3-4
-example_graph.addEdge(2, 3)
-example_graph.addEdge(3, 4)
+#example_graph.addEdge(2, 3)
+#example_graph.addEdge(3, 4)
 
-example_graph.showAdjacencyMatrix()
+#example_graph.showAdjacencyMatrix()
 
 #cc = CoefficientClustering(comments_graph.getMatrix())
-pr = PageRank(matrix=comments_graph.getMatrix(), non_directional=True, labels=comments_graph._labels)
+#pr = PageRank(matrix=comments_graph.getMatrix(), non_directional=True, labels=comments_graph._labels)
